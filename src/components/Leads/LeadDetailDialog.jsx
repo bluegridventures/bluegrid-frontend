@@ -31,8 +31,8 @@ const meetingItems = (m) =>
 
 /**
  * Real lead detail (GET /leads/:id) for the BDE workspace and the company admin.
- * Buttons follow `permissions`. Disposition is live (Step 4); meeting management and transfer requests are not
- * connected yet, so "Manage meeting" is disabled and transfer is explained in the share form.
+ * Buttons follow `permissions`. Disposition is live (Step 4); transfers are live (Step 5); meeting management is not
+ * connected yet, so "Manage meeting" is disabled.
  */
 export default function LeadDetailDialog({ id, onClose, open }) {
   const detail = useLeadDetailStore((s) => (s.detail?.lead.id === id ? s.detail : null));
@@ -55,7 +55,7 @@ export default function LeadDetailDialog({ id, onClose, open }) {
     );
   }
 
-  const { lead: l, permissions, history, meeting, followUp } = detail;
+  const { lead: l, permissions, history, meeting, followUp, pendingTransfer } = detail;
   const showSales = l.stage !== 'Available';
 
   const onClaim = async () => {
@@ -125,6 +125,20 @@ export default function LeadDetailDialog({ id, onClose, open }) {
               }}
             />
           </Section>
+          {pendingTransfer && (
+            <Section title="Pending transfer" open>
+              <KeyValueList
+                items={{
+                  Status: pendingTransfer.status,
+                  From: pendingTransfer.from?.name,
+                  To: pendingTransfer.to?.name,
+                  'Handoff reason': pendingTransfer.reason,
+                  Note: pendingTransfer.note,
+                  Requested: pendingTransfer.createdAt ? fmtLocal(pendingTransfer.createdAt) : '',
+                }}
+              />
+            </Section>
+          )}
           {meeting && (
             <Section title="Meeting" open>
               <KeyValueList items={meetingItems(meeting)} />

@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { registerReset } from '../../resetRegistry';
 import { friendlyError } from './errors';
 import { addContactRequest, dispositionRequest, leadDetailRequest, shareLeadRequest } from './leadsFns';
+import { createTransferRequest } from '../transfers/transfersFns';
+import { useOutgoingTransfersStore } from '../transfers/useTransfersStore';
 import { useMyLeadsStore } from './useMyLeadsStore';
 import { useFollowUpsStore } from '../followups/useFollowUpsStore';
 
@@ -45,6 +47,14 @@ export const useLeadDetailStore = create((set, get) => {
       patchLead(id, { phones: res.phones, email: res.email });
       get().openLead(id, { silent: true }); // refresh the history in the background
       return res;
+    },
+
+    /** POST /leads/:id/transfers (201 -> { transfer }). Refreshes the dialog (pendingTransfer) and the outgoing list. */
+    requestTransfer: async (id, body) => {
+      const data = await createTransferRequest(id, body);
+      get().openLead(id, { silent: true });
+      useOutgoingTransfersStore.getState().fetch();
+      return data;
     },
 
     /**

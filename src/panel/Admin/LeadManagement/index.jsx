@@ -9,9 +9,6 @@ import useDebounce from '../../../utils/hooks/useDebounce';
 
 const STAGE_OPTIONS = [{ value: '', label: 'All stages' }, ...LEAD_STAGES.map((s) => ({ value: s, label: s }))];
 
-// TODO(step 5): Reassign / Reassign selected need the reassignment API. Until then they only explain that.
-const reassignPending = () => showToast('Reassignment is connected in a later backend step.');
-
 export default function LeadManagement() {
   const tenantName = useAuthStore((s) => s.user?.tenant?.name);
   const { items, meta, filters, isLoading, hasLoaded, error, setFilters, setPage, fetch } = useAdminLeadsStore();
@@ -47,7 +44,7 @@ export default function LeadManagement() {
           <Button
             onClick={() => {
               if (!checked.size) return showToast('Select an eligible lead first.');
-              reassignPending(); // TODO(step 5): open('bulk', [...checked])
+              open('apiReassign', [...checked], { onDone: () => setChecked(new Set()) });
             }}
           >
             Reassign selected ({checked.size})
@@ -67,7 +64,7 @@ export default function LeadManagement() {
             { header: 'Score', key: 'score' },
             { header: 'Owner', cell: (l) => l.owner?.name || 'Unassigned' },
             { header: 'Stage', cell: (l) => <StatusBadge label={l.stage} /> },
-            { header: 'Action', cell: (l) => (l.protected ? 'Protected' : <Button onClick={reassignPending}>Reassign</Button>) },
+            { header: 'Action', cell: (l) => (l.protected ? 'Protected' : <Button onClick={() => open('apiReassign', [l.id])}>Reassign</Button>) },
           ]}
           rows={items}
           rowKey={(l) => l.id}

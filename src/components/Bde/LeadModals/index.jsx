@@ -10,6 +10,7 @@ import { claimPoolLeads } from '../../../store/features/nppes/nppesActions';
 import LeadDetailDialog from '../../Leads/LeadDetailDialog';
 import { ApiContactModal, ApiShareModal } from '../../Leads/LeadActionModals';
 import ApiDispositionModal from '../../Leads/DispositionModal';
+import { ApiRejectTransferModal } from '../../Leads/TransferModals';
 import { ApiRescheduleModal, ApiCompleteModal } from '../../Leads/FollowUpModals';
 
 /**
@@ -65,6 +66,7 @@ export function useLeadModals() {
     else if (m.type === 'apiCall') el = <ApiDispositionModal id={m.id} {...p} />; // id = lead id
     else if (m.type === 'apiReschedule') el = <ApiRescheduleModal id={m.id} name={m.extra?.name} {...p} />; // id = follow-up id
     else if (m.type === 'apiComplete') el = <ApiCompleteModal id={m.id} name={m.extra?.name} {...p} />;
+    else if (m.type === 'apiReject') el = <ApiRejectTransferModal id={m.id} name={m.extra?.name} {...p} />; // id = transfer id
     else if (m.type === 'metric') el = <MetricModal metric={m.id} period={m.extra.period} {...p} />;
     else if (m.type === 'lead') el = <LeadDetailModal id={m.id} {...p} />;
     else if (lead) {

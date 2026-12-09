@@ -1,14 +1,33 @@
-import { PageHeader, Panel, Table, Button, StatusBadge, ProviderCell } from '../shared';
+import { useEffect, useState } from 'react';
+import { PageHeader, Panel, Table, Button, StatusBadge, ProviderCell, ErrorBanner, Pagination, FilterDropdown, showToast } from '../shared';
 import { useLeadModals } from './LeadModals';
-import { useBdeStore } from '../../store/features/bde/useBdeStore';
-import { isPending } from '../../store/features/bde/bdeFns';
-import { BDE_USER } from '../../store/constant';
+import { useIncomingTransfersStore, useOutgoingTransfersStore } from '../../store/features/transfers/useTransfersStore';
+import { TRANSFER_STATUSES } from '../../store/features/transfers/transfersFns';
+import { friendlyError } from '../../store/features/leads/errors';
+import { fmtLocal } from '../../utils/utils';
 
-/** "Incoming Transfers" (incoming) and "Transferred Leads" (outgoing). */
+const STATUS_OPTIONS = [{ value: '', label: 'All statuses' }, ...TRANSFER_STATUSES.map((s) => ({ value: s, label: s }))];
+
+/** "Incoming Transfers" (incoming) and "Transferred Leads" (outgoing), both from GET /transfers. */
 export default function TransfersTable({ incoming }) {
-  const leads = useBdeStore((s) => s.leads);
+  const useStore = incoming ? useIncomingTransfersStore : useOutgoingTransfersStore;
+  const { items, meta, filters, isLoading, hasLoaded, error, setFilters, setPage, fetch, accept, cancel } = useStore();
   const { open, modals } = useLeadModals();
-  const rows = leads.filter((l) => (incoming ? l.transfer?.to === BDE_USER : l.transfer?.from === BDE_USER));
+  const [busy, setBusy] = useState('');
+
+  useEffect(() => { fetch(); }, [filters, fetch]);
+
+  const act = async (id, fn, okMessage) => {
+    setBusy(id);
+    try {
+      await fn(id);
+      showToast(okMessage);
+    } catch (err) {
+      showToast(friendlyError(err)); // stale decisions were already refetched by the store
+    } finally {
+      setBusy('');
+    }
+  };
 
   return (
     <>
@@ -17,34 +36,41 @@ export default function TransfersTable({ incoming }) {
         subtitle={incoming ? 'Review handoffs assigned to you.' : 'Track handoff decisions and provider progress.'}
       />
       <Panel>
+        <div className="my-3 flex flex-wrap items-center gap-3">
+          <FilterDropdown label="Filter by status" value={filters.status} onChange={(v) => setFilters({ status: v })} options={STATUS_OPTIONS} />
+        </div>
+        <ErrorBanner message={error} onRetry={fetch} />
         <Table
+          loading={isLoading}
           columns={[
-            { header: 'Provider', cell: (l) => <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} /> },
-            { header: incoming ? 'From' : 'To', cell: (l) => (incoming ? l.transfer.from : l.transfer.to) },
-            { header: 'Handoff reason', cell: (l) => l.transfer.reason },
-            { header: 'Transfer', cell: (l) => <StatusBadge label={l.transfer.state} tone="default" /> },
-            { header: 'Lead stage', cell: (l) => <StatusBadge label={l.status} tone="default" /> },
+            { header: 'Provider', cell: (t) => <ProviderCell name={t.lead.name} npi={t.lead.npi} onClick={() => open('lead', t.lead.id)} /> },
+            { header: incoming ? 'From' : 'To', cell: (t) => (incoming ? t.from.name : t.to.name) },
+            { header: 'Handoff reason', cell: (t) => t.reason },
+            { header: 'Requested', cell: (t) => fmtLocal(t.createdAt) },
+            { header: 'Transfer', cell: (t) => <StatusBadge label={t.status} tone="default" /> },
+            { header: 'Lead stage', cell: (t) => <StatusBadge label={t.leadStage} tone="default" /> },
             {
               header: 'Actions',
-              cell: (l) =>
-                isPending(l) ? (
+              cell: (t) =>
+                t.status === 'Pending' ? (
                   incoming ? (
                     <span className="inline-flex gap-2">
-                      <Button variant="primary" onClick={() => open('accept', l.id)}>Accept</Button>
-                      <Button onClick={() => open('reject', l.id)}>Reject</Button>
+                      <Button variant="primary" disabled={busy === t.id} onClick={() => act(t.id, accept, 'Lead added to My Leads.')}>Accept</Button>
+                      <Button disabled={busy === t.id} onClick={() => open('apiReject', t.id, { name: t.lead.name })}>Reject</Button>
                     </span>
                   ) : (
-                    <Button onClick={() => open('cancel', l.id)}>Cancel request</Button>
+                    <Button disabled={busy === t.id} onClick={() => act(t.id, cancel, 'Transfer request cancelled.')}>Cancel request</Button>
                   )
                 ) : (
-                  <Button onClick={() => open('lead', l.id)}>View history</Button>
+                  <Button onClick={() => open('lead', t.lead.id)}>View history</Button>
                 ),
             },
           ]}
-          rows={rows}
-          rowKey={(l) => l.id}
-          empty="No records match this view."
+          rows={items}
+          rowKey={(t) => t.id}
+          empty={hasLoaded || error ? 'No records match this view.' : ''}
         />
+        <Pagination meta={meta} disabled={isLoading} onPage={setPage} onLimit={(limit) => setFilters({ limit })} />
       </Panel>
       {modals}
     </>

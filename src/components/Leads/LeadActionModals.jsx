@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { FormModal, Field, SelectField, TextAreaField } from '../shared';
+import { FormModal, Field, SelectField, TextAreaField, showToast } from '../shared';
+import { errorsFromDetails } from '../shared/Modal/FormErrors';
+import { useMyLeadsStore } from '../../store/features/leads/useMyLeadsStore';
 import { useLeadDetailStore } from '../../store/features/leads/useLeadDetailStore';
 import { useMembersPicker } from '../../store/features/team/useMembersStore';
 
@@ -38,37 +40,67 @@ export function ApiContactModal({ id, onClose, open }) {
   );
 }
 
+const renameField = (err, from, to) => {
+  // the form uses one team-member select (toUserId); map the share endpoint's `userId` error onto it
+  const fields = errorsFromDetails(err.details);
+  if (fields[from]) { fields[to] = fields[from]; delete fields[from]; }
+  if (Object.keys(fields).length) err.fieldErrors = fields;
+  return err;
+};
+
 /**
- * "Share read-only" calls POST /leads/:id/share. "Request transfer" belongs to the Transfers step and is not
- * connected yet, so picking it explains that instead of calling anything.
+ * "Share read-only" -> POST /leads/:id/share. "Request transfer" -> POST /leads/:id/transfers (reason + note).
+ * "Request transfer" is hidden when GET /leads/:id says permissions.canRequestTransfer === false (one is already pending).
  */
 export function ApiShareModal({ id, onClose, open }) {
   const shareLead = useLeadDetailStore((s) => s.shareLead);
+  const requestTransfer = useLeadDetailStore((s) => s.requestTransfer);
+  const canTransfer = useLeadDetailStore((s) => s.detail?.permissions?.canRequestTransfer) !== false;
   const { members, isLoading, error } = useMembersPicker({ excludeSelf: true });
+  const operations = canTransfer ? ['Share read-only', 'Request transfer'] : ['Share read-only'];
+  const [operation, setOperation] = useState(operations[0]);
+  const isTransfer = operation === 'Request transfer';
+
+  const onSubmit = async (p) => {
+    try {
+      if (isTransfer) return await requestTransfer(id, { toUserId: p.toUserId, reason: p.reason.trim(), note: p.note.trim() });
+      return await shareLead(id, { userId: p.toUserId, note: p.note.trim() });
+    } catch (err) {
+      if (err.code === 'NOT_OWNER') {
+        showToast(err.message || 'This lead is no longer yours.');
+        useLeadDetailStore.getState().close();
+        useMyLeadsStore.getState().fetch();
+        onClose();
+        return false;
+      }
+      if (err.code === 'TRANSFER_ALREADY_PENDING') {
+        useLeadDetailStore.getState().openLead(id, { silent: true }); // pendingTransfer appears, option hides
+        throw Error('A transfer request is already pending for this lead.');
+      }
+      if (err.reasonCode === 'INVALID_RECIPIENT') err.fieldErrors = { toUserId: err.message };
+      throw renameField(err, 'userId', 'toUserId');
+    }
+  };
+
   return (
     <FormModal
       title="Transfer or share"
       subtitle={leadName(id)}
       submitLabel="Confirm"
-      successMessage="Shared read-only."
+      successMessage={isTransfer ? 'Transfer requested.' : 'Shared read-only.'}
       onClose={onClose}
       onBack={() => open('lead', id)}
-      onSubmit={(p) => {
-        if (p.operation !== 'Share read-only') {
-          // TODO(Transfers step): POST the transfer request here. Until then it is not available for real leads.
-          throw Error('Transfer requests are connected in the Transfers step. Use "Share read-only" for now.');
-        }
-        return shareLead(id, { userId: p.userId, note: p.note.trim() });
-      }}
+      onSubmit={onSubmit}
     >
-      <SelectField label="Action" name="operation" options={['Share read-only', 'Request transfer']} />
+      <SelectField label="Action" name="operation" options={operations} onChange={setOperation} />
       <SelectField
         label="Team member"
-        name="userId"
+        name="toUserId"
         placeholder={isLoading && !members.length ? 'Loading team…' : 'Select team member'}
         options={members.map((m) => ({ value: m.id, label: m.name }))}
       />
       {error && <p className="text-danger">Could not load team members: {error}</p>}
+      {isTransfer && <Field label="Handoff reason" name="reason" maxLength={200} />}
       <TextAreaField label="Note" maxLength={1200} />
     </FormModal>
   );

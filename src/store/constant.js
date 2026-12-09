@@ -63,6 +63,21 @@ export const ENDPOINTS = {
     mine: '/leads/mine',
     one: (id) => `/leads/${id}`,
   },
+  transfers: {
+    list: '/transfers',
+    create: (leadId) => `/leads/${leadId}/transfers`,
+    accept: (id) => `/transfers/${id}/accept`,
+    reject: (id) => `/transfers/${id}/reject`,
+    cancel: (id) => `/transfers/${id}/cancel`,
+  },
+  adminTransfers: {
+    list: '/admin/transfers',
+    cancel: (id) => `/admin/transfers/${id}/cancel`,
+  },
+  adminReassign: {
+    preview: '/admin/leads/reassign/preview',
+    confirm: '/admin/leads/reassign',
+  },
   followUps: {
     list: '/follow-ups',
     reschedule: (id) => `/follow-ups/${id}/reschedule`,
