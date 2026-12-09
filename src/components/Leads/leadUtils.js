@@ -8,3 +8,10 @@ export const providerLocalTime = (timeZone) => {
 };
 
 export const quotaExhausted = (quota) => !!quota && quota.used >= quota.limit;
+
+/** <input type="datetime-local"> value -> ISO-8601 with offset (what the API wants). Unparseable text is passed on so the server can reject it. */
+export const toIso = (v) => {
+  if (!v) return undefined;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? v : d.toISOString();
+};

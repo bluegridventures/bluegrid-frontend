@@ -12,6 +12,7 @@ export const mineRequest = (params) => http(L.mine + buildQuery(params), { meta:
 export const leadDetailRequest = (id) => http(L.one(id));
 export const addContactRequest = (id, body) => http(`${L.one(id)}/contacts`, { method: 'POST', body });
 export const shareLeadRequest = (id, body) => http(`${L.one(id)}/share`, { method: 'POST', body });
+export const dispositionRequest = (id, body) => http(`${L.one(id)}/dispositions`, { method: 'POST', body });
 export const adminLeadsRequest = (params) => http(ENDPOINTS.adminLeads + buildQuery(params), { meta: true });
 
 /** UI filter state -> API query params (the UI keeps short names; the API names are mapped here). */

@@ -65,6 +65,7 @@ export function CheckboxGroup({ legend, name, options, checked = [] }) {
           </label>
         );
       })}
+      <FieldError name={name} />
     </fieldset>
   );
 }

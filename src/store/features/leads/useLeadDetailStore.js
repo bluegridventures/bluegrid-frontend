@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { registerReset } from '../../resetRegistry';
 import { friendlyError } from './errors';
-import { addContactRequest, leadDetailRequest, shareLeadRequest } from './leadsFns';
+import { addContactRequest, dispositionRequest, leadDetailRequest, shareLeadRequest } from './leadsFns';
+import { useMyLeadsStore } from './useMyLeadsStore';
+import { useFollowUpsStore } from '../followups/useFollowUpsStore';
 
 const initial = { detail: null, isLoading: false, error: '' };
 
@@ -43,6 +45,24 @@ export const useLeadDetailStore = create((set, get) => {
       patchLead(id, { phones: res.phones, email: res.email });
       get().openLead(id, { silent: true }); // refresh the history in the background
       return res;
+    },
+
+    /**
+     * POST /leads/:id/dispositions (201). The open dialog is updated from data.lead (always trust its stage), then
+     * My Leads and Follow-ups are refetched. Resolves the full response: { lead, followUp, meeting }.
+     */
+    recordDisposition: async (id, body) => {
+      const data = await dispositionRequest(id, body);
+      const { released, ...lead } = data.lead;
+      set((s) =>
+        s.detail?.lead.id === id
+          ? { detail: { ...s.detail, lead: { ...s.detail.lead, ...lead }, followUp: data.followUp ?? null, meeting: data.meeting ?? s.detail.meeting } }
+          : s,
+      );
+      if (!released) get().openLead(id, { silent: true }); // refresh the history in the background
+      useMyLeadsStore.getState().fetch();
+      useFollowUpsStore.getState().fetch();
+      return data;
     },
 
     /** POST /leads/:id/share (read-only). */

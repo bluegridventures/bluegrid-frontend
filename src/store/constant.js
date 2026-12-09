@@ -63,6 +63,11 @@ export const ENDPOINTS = {
     mine: '/leads/mine',
     one: (id) => `/leads/${id}`,
   },
+  followUps: {
+    list: '/follow-ups',
+    reschedule: (id) => `/follow-ups/${id}/reschedule`,
+    complete: (id) => `/follow-ups/${id}/complete`,
+  },
   adminAgents: '/admin/agents',
   bdeLeads: '/bde/leads',
   bdeFollowUps: '/bde/follow-ups',

@@ -9,6 +9,8 @@ import { showToast } from '../../shared';
 import { claimPoolLeads } from '../../../store/features/nppes/nppesActions';
 import LeadDetailDialog from '../../Leads/LeadDetailDialog';
 import { ApiContactModal, ApiShareModal } from '../../Leads/LeadActionModals';
+import ApiDispositionModal from '../../Leads/DispositionModal';
+import { ApiRescheduleModal, ApiCompleteModal } from '../../Leads/FollowUpModals';
 
 /**
  * Single modal host for the BDE workspace.
@@ -60,6 +62,9 @@ export function useLeadModals() {
     if (m.type === 'lead' && typeof m.id === 'string') el = <LeadDetailDialog id={m.id} {...p} />;
     else if (m.type === 'apiContact') el = <ApiContactModal id={m.id} {...p} />;
     else if (m.type === 'apiShare') el = <ApiShareModal id={m.id} {...p} />;
+    else if (m.type === 'apiCall') el = <ApiDispositionModal id={m.id} {...p} />; // id = lead id
+    else if (m.type === 'apiReschedule') el = <ApiRescheduleModal id={m.id} name={m.extra?.name} {...p} />; // id = follow-up id
+    else if (m.type === 'apiComplete') el = <ApiCompleteModal id={m.id} name={m.extra?.name} {...p} />;
     else if (m.type === 'metric') el = <MetricModal metric={m.id} period={m.extra.period} {...p} />;
     else if (m.type === 'lead') el = <LeadDetailModal id={m.id} {...p} />;
     else if (lead) {

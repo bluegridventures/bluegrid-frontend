@@ -1,62 +1,57 @@
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PageHeader, Panel, Table, Tabs, Button, ProviderCell } from '../../../components/shared';
+import { PageHeader, Panel, Table, Tabs, Button, ProviderCell, ErrorBanner, Pagination } from '../../../components/shared';
 import { useLeadModals } from '../../../components/Bde/LeadModals';
-import { useBdeStore } from '../../../store/features/bde/useBdeStore';
-import { getFollowUps } from '../../../store/features/bde/selectors';
-import { fmtLocal, now, sameDay } from '../../../utils/utils';
-import { BDE_USER } from '../../../store/constant';
-
-const TABS = ['Open', 'Today', 'Upcoming', 'Missed', 'Completed'];
+import { useFollowUpsStore } from '../../../store/features/followups/useFollowUpsStore';
+import { FOLLOW_UP_TABS } from '../../../store/features/followups/followUpsFns';
+import { fmtLocal } from '../../../utils/utils';
 
 export default function FollowUps() {
-  const leads = useBdeStore((s) => s.leads);
+  const { items, meta, filters, isLoading, hasLoaded, error, setFilters, setPage, fetch } = useFollowUpsStore();
   const { open, modals } = useLeadModals();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'Open';
+  const tab = FOLLOW_UP_TABS.includes(params.get('tab')) ? params.get('tab') : 'Open'; // the URL stays the source of truth
+  const apiTab = tab.toLowerCase();
+  const completed = apiTab === 'completed';
 
-  const list = getFollowUps(leads).filter((l) =>
-    tab === 'Open' ? true : tab === 'Today' ? sameDay(l.follow.at, now()) : tab === 'Missed' ? l.follow.at < now() : l.follow.at >= now(),
-  );
-  const completed = leads.filter((l) => l.owner === BDE_USER).flatMap((l) => l.completed.map((f) => ({ l, f })));
+  useEffect(() => {
+    if (useFollowUpsStore.getState().filters.tab !== apiTab) setFilters({ tab: apiTab });
+  }, [apiTab, setFilters]);
+  useEffect(() => { fetch(); }, [filters, fetch]);
+
+  const provider = (f) => <ProviderCell name={f.lead.name} npi={f.lead.npi} onClick={() => open('lead', f.lead.id)} />;
+  const columns = completed
+    ? [
+        { header: 'Provider', cell: provider },
+        { header: 'Completed', cell: (f) => fmtLocal(f.completedAt) },
+        { header: 'Reason', cell: (f) => f.reason },
+        { header: 'Completion note', cell: (f) => f.completionNote || '—' },
+      ]
+    : [
+        { header: 'Provider', cell: provider },
+        { header: 'Due (your time)', cell: (f) => fmtLocal(f.dueAt) },
+        { header: 'Reason', cell: (f) => f.reason },
+        { header: 'Status', cell: (f) => (f.isMissed ? <b className="text-danger">Missed</b> : 'Scheduled') },
+        {
+          header: 'Actions',
+          cell: (f) => (
+            <span className="inline-flex gap-2">
+              <Button onClick={() => open('apiCall', f.lead.id)}>Record call</Button>
+              <Button onClick={() => open('apiReschedule', f.id, { name: f.lead.name })}>Reschedule</Button>
+              <Button onClick={() => open('apiComplete', f.id, { name: f.lead.name })}>Complete</Button>
+            </span>
+          ),
+        },
+      ];
 
   return (
     <>
       <PageHeader title="Follow-ups" subtitle="Review scheduled calls and record what happens next." />
       <Panel>
-        <Tabs tabs={TABS} value={tab} onChange={(t) => setParams({ tab: t })} />
-        {tab === 'Completed' ? (
-          <Table
-            columns={[
-              { header: 'Provider', cell: ({ l }) => <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} /> },
-              { header: 'Completed', cell: ({ f }) => fmtLocal(f.doneAt) },
-              { header: 'Reason', cell: ({ f }) => f.reason },
-            ]}
-            rows={completed}
-            empty="No records match this view."
-          />
-        ) : (
-          <Table
-            columns={[
-              { header: 'Provider', cell: (l) => <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} /> },
-              { header: 'Due (your time)', cell: (l) => fmtLocal(l.follow.at) },
-              { header: 'Reason', cell: (l) => l.follow.reason },
-              { header: 'Status', cell: (l) => (l.follow.at < now() ? <b className="text-danger">Missed</b> : 'Scheduled') },
-              {
-                header: 'Actions',
-                cell: (l) => (
-                  <span className="inline-flex gap-2">
-                    <Button onClick={() => open('call', l.id)}>Record call</Button>
-                    <Button onClick={() => open('reschedule', l.id)}>Reschedule</Button>
-                    <Button onClick={() => open('complete', l.id)}>Complete</Button>
-                  </span>
-                ),
-              },
-            ]}
-            rows={list}
-            rowKey={(l) => l.id}
-            empty="No records match this view."
-          />
-        )}
+        <Tabs tabs={FOLLOW_UP_TABS} value={tab} onChange={(t) => setParams({ tab: t })} />
+        <ErrorBanner message={error} onRetry={fetch} />
+        <Table columns={columns} rows={items} rowKey={(f) => f.id} loading={isLoading} empty={hasLoaded || error ? 'No records match this view.' : ''} />
+        <Pagination meta={meta} disabled={isLoading} onPage={setPage} onLimit={(limit) => setFilters({ limit })} />
       </Panel>
       {modals}
     </>

@@ -15,12 +15,24 @@ function Section({ title, open, children }) {
   );
 }
 
-const SOON = 'Connected in a later backend step';
+const SOON = 'Meeting management is connected in a later backend step';
+
+const meetingItems = (m) =>
+  Object.fromEntries(
+    Object.entries({
+      Status: m.status,
+      'Meeting time': fmtLocal(m.meetingAt || m.at || m.startsAt || m.scheduledAt),
+      'Meeting link': m.link || m.meetingLink,
+      'Provider email': m.email,
+      'Meeting participants': (m.participants || []).map((u) => (typeof u === 'string' ? u : u.name)).join(', '),
+      'Meeting comment': m.comment,
+    }).filter(([, v]) => v && v !== '—'),
+  );
 
 /**
  * Real lead detail (GET /leads/:id) for the BDE workspace and the company admin.
- * Buttons follow `permissions`; disposition / meeting / transfer-request stay on the dummy flow, so they are
- * disabled here for real leads.
+ * Buttons follow `permissions`. Disposition is live (Step 4); meeting management and transfer requests are not
+ * connected yet, so "Manage meeting" is disabled and transfer is explained in the share form.
  */
 export default function LeadDetailDialog({ id, onClose, open }) {
   const detail = useLeadDetailStore((s) => (s.detail?.lead.id === id ? s.detail : null));
@@ -43,7 +55,7 @@ export default function LeadDetailDialog({ id, onClose, open }) {
     );
   }
 
-  const { lead: l, permissions, history } = detail;
+  const { lead: l, permissions, history, meeting, followUp } = detail;
   const showSales = l.stage !== 'Available';
 
   const onClaim = async () => {
@@ -68,9 +80,10 @@ export default function LeadDetailDialog({ id, onClose, open }) {
         )}
         {permissions.canEdit && (
           <>
-            <Button variant="primary" disabled title={SOON}>Record disposition</Button>
+            <Button variant="primary" onClick={() => open('apiCall', l.id)}>Record disposition</Button>
             <Button onClick={() => open('apiShare', l.id)}>Transfer / share</Button>
             <Button onClick={() => open('apiContact', l.id)}>Add contact</Button>
+            {meeting && <Button disabled title={SOON}>Manage meeting</Button>}
           </>
         )}
         {permissions.readOnly && <StatusBadge label="Read only" tone="default" />}
@@ -104,12 +117,19 @@ export default function LeadDetailDialog({ id, onClose, open }) {
                   .join(' / '),
                 Attempts: l.attempts,
                 'Last activity': l.lastActivityAt ? fmtLocal(l.lastActivityAt) : '',
-                'Next follow-up': l.nextFollowUpAt ? fmtLocal(l.nextFollowUpAt) : '',
+                'Next follow-up': followUp
+                  ? `${fmtLocal(followUp.dueAt)}${followUp.reason ? ` · ${followUp.reason}` : ''}`
+                  : l.nextFollowUpAt ? fmtLocal(l.nextFollowUpAt) : '',
                 'Ownership expiry': l.expiresAt ? fmtLocal(l.expiresAt) : 'Protected or closed',
                 'Read-only collaborators': (l.sharedWith || []).map((u) => u.name).join(', '),
               }}
             />
           </Section>
+          {meeting && (
+            <Section title="Meeting" open>
+              <KeyValueList items={meetingItems(meeting)} />
+            </Section>
+          )}
           <Section title="Activity history" open>
             {history.length ? (
               <ActivityTimeline items={history.map((e) => ({ title: e.label, meta: `${fmtLocal(e.at)} · ${e.by}`, note: e.note }))} />
