@@ -1,41 +1,40 @@
-import { PageHeader, Panel, Table, Button, StatusBadge, ProviderCell } from '../../../components/shared';
+import { useEffect } from 'react';
+import { PageHeader, Panel, Table, Button, StatusBadge, ProviderCell, ErrorBanner, Pagination } from '../../../components/shared';
 import { useAdminModals } from '../../../components/Admin/Modals';
-import { useAdminStore } from '../../../store/features/admin/useAdminStore';
-import { nextStep } from '../../../store/features/admin/adminFns';
+import { useAuthStore } from '../../../store/features/auth/useAuthStore';
+import { useAdminClientsStore } from '../../../store/features/clients/useClientsStore';
 import { fmtZone, money } from '../../../utils/utils';
 
 export default function ClientsFinance() {
-  const { name, clients, leads, zone } = useAdminStore();
+  const tenant = useAuthStore((s) => s.user?.tenant);
+  const { items, meta, filters, isLoading, hasLoaded, error, setFilters, setPage, fetch } = useAdminClientsStore();
   const { open, modals } = useAdminModals();
+  useEffect(() => { fetch(); }, [filters, fetch]);
   return (
     <>
-      <PageHeader eyebrow={name} title="Clients & finance" subtitle="Track each signed BAA through contract, invoice, payment and work start." />
+      <PageHeader eyebrow={tenant?.name} title="Clients & finance" subtitle="Track each signed BAA through contract, invoice, payment and work start." />
       <Panel title="Achieved clients">
+        <ErrorBanner message={error} onRetry={fetch} />
         <Table
+          loading={isLoading}
           columns={[
-            {
-              header: 'Client',
-              cell: (c) => {
-                const l = leads.find((x) => x.id === c.lead);
-                return <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} />;
-              },
-            },
-            { header: 'BAA signed', cell: (c) => fmtZone(c.signed, zone) },
-            { header: 'Contract', cell: (c) => <StatusBadge label={c.contract ? 'Sent' : 'Pending'} /> },
-            { header: 'Invoice (USD)', cell: (c) => (c.invoice === null ? '—' : money(c.invoice)) },
-            { header: 'Payment', cell: (c) => (c.invoice === null ? '—' : <StatusBadge label={c.paid ? 'Paid' : 'Outstanding'} />) },
-            { header: 'Work', cell: (c) => (c.work ? 'Started' : 'Pending') },
+            { header: 'Client', cell: (c) => <ProviderCell name={c.lead.name} npi={c.lead.npi} onClick={() => open('lead', c.lead.id)} /> },
+            { header: 'BAA signed', cell: (c) => fmtZone(c.signedAt, tenant?.timezone) },
+            { header: 'Contract', cell: (c) => <StatusBadge label={c.contract?.sent ? 'Sent' : 'Pending'} /> },
+            { header: 'Invoice (USD)', cell: (c) => (c.invoice ? money(c.invoice.amount) : '—') },
+            { header: 'Payment', cell: (c) => (c.payment ? <StatusBadge label={c.payment} /> : '—') },
+            { header: 'Work', cell: (c) => (c.workStarted ? 'Started' : 'Pending') },
             {
               header: 'Action',
-              cell: (c) => {
-                const step = nextStep(c);
-                return step === 'Complete' ? <StatusBadge label="Complete" /> : <Button variant="primary" onClick={() => open('financial', c.lead)}>{step}</Button>;
-              },
+              cell: (c) =>
+                c.nextStep === 'Complete' ? <StatusBadge label="Complete" /> : <Button variant="primary" onClick={() => open('apiFinance', c.id)}>{c.nextStep}</Button>,
             },
           ]}
-          rows={clients}
-          rowKey={(c) => c.lead}
+          rows={items}
+          rowKey={(c) => c.id}
+          empty={hasLoaded || error ? 'No records match this view.' : ''}
         />
+        <Pagination meta={meta} disabled={isLoading} onPage={setPage} onLimit={(limit) => setFilters({ limit })} />
       </Panel>
       {modals}
     </>

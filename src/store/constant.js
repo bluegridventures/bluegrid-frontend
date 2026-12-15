@@ -78,6 +78,16 @@ export const ENDPOINTS = {
     preview: '/admin/leads/reassign/preview',
     confirm: '/admin/leads/reassign',
   },
+  meetings: {
+    list: '/meetings',
+    one: (id) => `/meetings/${id}`,
+    actions: (id) => `/meetings/${id}/actions`,
+  },
+  clients: '/clients',
+  adminClients: {
+    list: '/admin/clients',
+    advance: (id) => `/admin/clients/${id}/advance`,
+  },
   followUps: {
     list: '/follow-ups',
     reschedule: (id) => `/follow-ups/${id}/reschedule`,

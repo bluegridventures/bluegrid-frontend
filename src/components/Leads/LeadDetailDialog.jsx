@@ -15,16 +15,17 @@ function Section({ title, open, children }) {
   );
 }
 
-const SOON = 'Meeting management is connected in a later backend step';
-
 const meetingItems = (m) =>
   Object.fromEntries(
     Object.entries({
       Status: m.status,
-      'Meeting time': fmtLocal(m.meetingAt || m.at || m.startsAt || m.scheduledAt),
-      'Meeting link': m.link || m.meetingLink,
-      'Provider email': m.email,
-      'Meeting participants': (m.participants || []).map((u) => (typeof u === 'string' ? u : u.name)).join(', '),
+      'Meeting time': fmtLocal(m.scheduledAt),
+      'Meeting link': m.link,
+      'Provider email': m.providerEmail,
+      Services: (m.services || []).join(', '),
+      'Meeting participants': (m.participants || []).map((u) => u.name).join(', '),
+      'Confirmed via': m.confirmationChannel,
+      'Previous times': (m.previousTimes || []).map(fmtLocal).join(' / '),
       'Meeting comment': m.comment,
     }).filter(([, v]) => v && v !== '—'),
   );
@@ -83,7 +84,7 @@ export default function LeadDetailDialog({ id, onClose, open }) {
             <Button variant="primary" onClick={() => open('apiCall', l.id)}>Record disposition</Button>
             <Button onClick={() => open('apiShare', l.id)}>Transfer / share</Button>
             <Button onClick={() => open('apiContact', l.id)}>Add contact</Button>
-            {meeting && <Button disabled title={SOON}>Manage meeting</Button>}
+            {meeting?.allowedActions?.length > 0 && <Button onClick={() => open('apiMeeting', meeting.id, { leadId: l.id })}>Manage meeting</Button>}
           </>
         )}
         {permissions.readOnly && <StatusBadge label="Read only" tone="default" />}

@@ -1,29 +1,39 @@
-import { PageHeader, Panel, Table, Button, StatusBadge, ProviderCell } from '../../../components/shared';
+import { useEffect } from 'react';
+import { PageHeader, Panel, Table, Button, StatusBadge, ProviderCell, ErrorBanner, Pagination, FilterDropdown } from '../../../components/shared';
 import { useLeadModals } from '../../../components/Bde/LeadModals';
-import { useBdeStore } from '../../../store/features/bde/useBdeStore';
-import { isOwned } from '../../../store/features/bde/bdeFns';
+import { useMeetingsStore } from '../../../store/features/meetings/useMeetingsStore';
+import { MEETING_STATUSES } from '../../../store/features/meetings/meetingsFns';
 import { fmtLocal } from '../../../utils/utils';
 
+const STATUS_OPTIONS = [{ value: '', label: 'All statuses' }, ...MEETING_STATUSES.map((s) => ({ value: s, label: s }))];
+
 export default function Appointments() {
-  const leads = useBdeStore((s) => s.leads);
+  const { items, meta, filters, isLoading, hasLoaded, error, setFilters, setPage, fetch } = useMeetingsStore();
   const { open, modals } = useLeadModals();
+  useEffect(() => { fetch(); }, [filters, fetch]);
   return (
     <>
       <PageHeader title="Appointments" subtitle="Manage meeting confirmations, outcomes and BAA progress." />
       <Panel>
+        <div className="my-3 flex flex-wrap items-center gap-3">
+          <FilterDropdown label="Filter by status" value={filters.status} onChange={(v) => setFilters({ status: v })} options={STATUS_OPTIONS} />
+        </div>
+        <ErrorBanner message={error} onRetry={fetch} />
         <Table
+          loading={isLoading}
           columns={[
-            { header: 'Provider', cell: (l) => <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} /> },
-            { header: 'Meeting time', cell: (l) => fmtLocal(l.appt.at) },
-            { header: 'Services', cell: (l) => l.services.join(', ') },
-            { header: 'Meeting status', cell: (l) => <StatusBadge label={l.appt.status} tone="default" /> },
-            { header: 'Sales stage', cell: (l) => <StatusBadge label={l.status} tone="default" /> },
-            { header: 'Action', cell: (l) => <Button onClick={() => open('meeting', l.id)}>Manage meeting</Button> },
+            { header: 'Provider', cell: (m) => <ProviderCell name={m.lead.name} npi={m.lead.npi} onClick={() => open('lead', m.lead.id)} /> },
+            { header: 'Meeting time', cell: (m) => fmtLocal(m.scheduledAt) },
+            { header: 'Services', cell: (m) => (m.services || []).join(', ') },
+            { header: 'Meeting status', cell: (m) => <StatusBadge label={m.status} tone="default" /> },
+            { header: 'Sales stage', cell: (m) => <StatusBadge label={m.leadStage} tone="default" /> },
+            { header: 'Action', cell: (m) => (m.allowedActions?.length ? <Button onClick={() => open('apiMeeting', m.id)}>Manage meeting</Button> : '—') },
           ]}
-          rows={leads.filter((l) => l.appt && isOwned(l))}
-          rowKey={(l) => l.id}
-          empty="No records match this view."
+          rows={items}
+          rowKey={(m) => m.id}
+          empty={hasLoaded || error ? 'No records match this view.' : ''}
         />
+        <Pagination meta={meta} disabled={isLoading} onPage={setPage} onLimit={(limit) => setFilters({ limit })} />
       </Panel>
       {modals}
     </>

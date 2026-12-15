@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { LeadDetailModal, AgentDetailModal } from './LeadAgentModals';
 import LeadDetailDialog from '../../Leads/LeadDetailDialog';
+import { ApiMeetingModal, ApiNewMeetingModal, ApiFinanceModal } from '../../Leads/MeetingModals';
 import ApiReassignModal from './ReassignApiModal';
 import { ApiAdminCancelTransferModal } from '../../Leads/TransferModals';
 import { ReassignModal, AgentFormModal, AgentStatusModal, CancelTransferModal } from './TeamModals';
@@ -27,6 +28,9 @@ export function useAdminModals() {
       case 'lead': el = typeof m.id === 'string' ? <LeadDetailDialog id={m.id} {...p} /> : <LeadDetailModal id={m.id} {...p} />; break;
       case 'apiReassign': el = <ApiReassignModal ids={m.id} onDone={m.extra?.onDone} {...p} />; break; // ids = lead id strings
       case 'apiCancelTransfer': el = <ApiAdminCancelTransferModal id={m.id} name={m.extra?.name} {...p} />; break;
+      case 'apiMeeting': el = <ApiMeetingModal id={m.id} admin {...p} />; break;
+      case 'apiNewMeeting': el = <ApiNewMeetingModal {...p} />; break;
+      case 'apiFinance': el = <ApiFinanceModal id={m.id} {...p} />; break;
       case 'agent': el = <AgentDetailModal id={m.id} {...p} />; break;
       case 'assign': el = <ReassignModal ids={[m.id]} {...p} />; break;
       case 'bulk': el = <ReassignModal ids={m.id} {...p} />; break;
