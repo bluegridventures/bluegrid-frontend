@@ -78,6 +78,13 @@ export const ENDPOINTS = {
     preview: '/admin/leads/reassign/preview',
     confirm: '/admin/leads/reassign',
   },
+  dashboard: {
+    bde: '/dashboard/bde',
+    bdeMetric: (metric) => `/dashboard/bde/metrics/${metric}`,
+    admin: '/admin/dashboard',
+  },
+  adminTeamProfile: (id) => `/admin/team/${id}/profile`,
+  adminActivity: '/admin/activity',
   meetings: {
     list: '/meetings',
     one: (id) => `/meetings/${id}`,

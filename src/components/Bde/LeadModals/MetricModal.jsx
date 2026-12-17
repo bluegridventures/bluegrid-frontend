@@ -1,29 +1,33 @@
-import { Modal, Table, ProviderCell } from '../../shared';
-import { useBdeStore } from '../../../store/features/bde/useBdeStore';
-import { fmtLocal, getBdeRange } from '../../../utils/utils';
+import { useEffect } from 'react';
+import { Modal, Table, ProviderCell, ErrorBanner, Pagination } from '../../shared';
+import { useBdeMetricStore } from '../../../store/features/dashboard/useDashboardStores';
+import { BDE_PERIOD_OPTIONS } from '../../../store/features/dashboard/dashboardFns';
+import { fmtLocal } from '../../../utils/utils';
 
-const TITLES = { dials: 'Total dials', connected: 'Connected calls', clients: 'Clients achieved', baa: 'BAA sent', appointments: 'Appointments set' };
-
-export default function MetricModal({ metric, period, onClose, open }) {
-  const { leads, calls } = useBdeStore();
-  const [lo, hi] = getBdeRange(period);
-  const inside = (t) => t >= lo && t <= hi;
-  const nameOf = (id) => leads.find((l) => l.id === id)?.name;
-  const link = (l) => <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} />;
-
-  let rows = [];
-  if (metric === 'dials' || metric === 'connected') {
-    rows = calls.filter((e) => inside(e.at) && (metric === 'dials' || e.connected)).map((e) => [nameOf(e.id), fmtLocal(e.at), e.outcome]);
-  } else if (metric === 'clients') {
-    rows = leads.filter((l) => l.achieved && inside(l.achieved)).map((l) => [link(l), fmtLocal(l.achieved), 'BAA signed']);
-  } else {
-    const label = metric === 'baa' ? 'BAA sent' : 'Appointment scheduled';
-    rows = leads.flatMap((l) => l.history.filter((e) => e.label === label && inside(e.at)).map((e) => [link(l), fmtLocal(e.at), e.label]));
-  }
+/** Card drill-down: GET /dashboard/bde/metrics/:metric (dials | connected | appointments | baa | clients). */
+export default function MetricModal({ metric, period, title, onClose, open }) {
+  const { items, meta, filters, isLoading, hasLoaded, error, title: apiTitle, setPage, fetch, start } = useBdeMetricStore();
+  useEffect(() => { start(metric, period); }, [metric, period, start]);
+  // fetch whenever the filters (page) change, but only once they belong to this metric + period
+  useEffect(() => {
+    if (filters.metric === metric && filters.period === period) fetch();
+  }, [filters, metric, period, fetch]);
+  const periodLabel = BDE_PERIOD_OPTIONS.find((o) => o.value === period)?.label || period;
   return (
-    <Modal title={TITLES[metric]} onClose={onClose}>
-      <p className="mb-2 text-muted">{period}</p>
-      <Table columns={['Provider', 'When', 'Outcome'].map((header, i) => ({ header, cell: (r) => r[i] }))} rows={rows} />
+    <Modal title={apiTitle || title || 'Details'} onClose={onClose}>
+      <p className="mb-2 text-muted">{periodLabel}</p>
+      <ErrorBanner message={error} onRetry={fetch} />
+      <Table
+        loading={isLoading}
+        columns={[
+          { header: 'Provider', cell: (r) => (r.lead ? <ProviderCell name={r.lead.name} npi={r.lead.npi} onClick={() => open('lead', r.lead.id)} /> : '—') },
+          { header: 'When', cell: (r) => fmtLocal(r.at) },
+          { header: 'Outcome', cell: (r) => r.outcome },
+        ]}
+        rows={items}
+        empty={hasLoaded || error ? 'No records match this view.' : ''}
+      />
+      <Pagination meta={meta} disabled={isLoading} onPage={setPage} />
     </Modal>
   );
 }

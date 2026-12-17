@@ -1,8 +1,11 @@
-import { Modal, Button, Table, StatusBadge, ProviderCell, KeyValueList } from '../../shared';
+import { useEffect } from 'react';
+import { Modal, Button, Table, StatusBadge, ProviderCell, KeyValueList, ErrorBanner } from '../../shared';
 import AuditTable from '../AuditTable';
 import { useAdminStore } from '../../../store/features/admin/useAdminStore';
 import { isFixed } from '../../../store/features/admin/adminFns';
 import { useTeamStore } from '../../../store/features/team/useTeamStore';
+import { useAuthStore } from '../../../store/features/auth/useAuthStore';
+import { useTeamProfileStore } from '../../../store/features/dashboard/useDashboardStores';
 import { ROLE_LABELS } from '../../../store/constant';
 import { agentName, countEvents, fmtDate, fmtZone } from '../../../utils/utils';
 
@@ -31,44 +34,72 @@ export function LeadDetailModal({ id, onClose, open }) {
   );
 }
 
-/**
- * Profile header comes from the real team API (store). Leads, dials and activity are still demo data:
- * they are matched to a demo agent by name until the profile / Leads APIs exist.
- */
+/** Team member profile: GET /admin/team/:id/profile (user, stats, assigned leads, activity, recent calls). */
 export function AgentDetailModal({ id, onClose, open }) {
-  const { leads, agents, events } = useAdminStore();
+  const { data: p, error, isLoading, open: openProfile, load } = useTeamProfileStore();
   const member = useTeamStore((s) => s.members.find((x) => x.id === id));
-  if (!member) return null;
-  const lower = member.name.toLowerCase();
-  const m = agents.find((a) => lower === a.name.toLowerCase() || lower.startsWith(`${a.name.toLowerCase()} `));
-  const mine = m ? leads.filter((l) => l.owner === m.id && !isFixed(l)) : [];
-  const mineEvents = m ? events.filter((e) => e.agent === m.id) : [];
-  const v = countEvents(mineEvents);
+  const zone = useAuthStore((s) => s.user?.tenant?.timezone);
+  useEffect(() => { openProfile(id); }, [id, openProfile]);
+
+  if (!p || p.user.id !== id) {
+    return (
+      <Modal title="Team member" onClose={onClose}>
+        {error ? <ErrorBanner message={error} onRetry={load} /> : <p role="status" className="py-4 text-muted">{isLoading ? 'Loading…' : ''}</p>}
+      </Modal>
+    );
+  }
+  const u = p.user;
+  const lead = (l) => (l ? <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} /> : '—');
   return (
-    <Modal title={member.name} onClose={onClose}>
+    <Modal title={u.name} onClose={onClose}>
       <KeyValueList
         items={{
-          'Work email': member.email,
-          Phone: member.phone,
-          Role: ROLE_LABELS[member.role] || member.role,
-          Status: member.status,
-          'Hourly claim limit': member.claimLimitPerHour,
-          'Last login': member.lastLoginAt ? fmtDate(member.lastLoginAt) : '',
-          'All-time dials (demo)': v[0],
-          'Connected calls (demo)': v[1],
+          'Work email': u.email,
+          Phone: u.phone,
+          Role: ROLE_LABELS[u.role] || u.role,
+          Status: u.status,
+          'Hourly claim limit': u.claimLimitPerHour,
+          'Last login': u.lastLoginAt ? fmtDate(u.lastLoginAt) : '',
+          'All-time dials': p.stats.allTimeDials,
+          'Connected calls': p.stats.connectedCalls,
         }}
       />
-      {member.status !== 'Revoked' && <Button className="mt-3" onClick={() => open('editAgent', member.id)}>Edit profile</Button>}
-      <h3 className="mt-4 text-[15px] font-semibold">Assigned leads (demo)</h3>
+      {member && member.status !== 'Revoked' && <Button className="mt-3" onClick={() => open('editAgent', member.id)}>Edit profile</Button>}
+      <h3 className="mt-4 text-[15px] font-semibold">Assigned leads</h3>
       <Table
         columns={[
-          { header: 'Provider', cell: (l) => <ProviderCell name={l.name} npi={l.npi} onClick={() => open('lead', l.id)} /> },
+          { header: 'Provider', cell: lead },
           { header: 'Stage', cell: (l) => <StatusBadge label={l.stage} /> },
         ]}
-        rows={mine}
+        rows={p.assignedLeads}
+        rowKey={(l) => l.id}
+        empty="No assigned leads."
       />
-      <h3 className="mt-4 text-[15px] font-semibold">Activity (demo)</h3>
-      <AuditTable events={mineEvents} onOpenLead={(lid) => open('lead', lid)} />
+      <h3 className="mt-4 text-[15px] font-semibold">Activity</h3>
+      <Table
+        columns={[
+          { header: 'Time', cell: (e) => fmtZone(e.at, zone) },
+          { header: 'Provider', cell: (e) => lead(e.lead) },
+          { header: 'Activity', key: 'type' },
+          { header: 'Details', key: 'note' },
+        ]}
+        rows={p.activity}
+        rowKey={(e) => e.id}
+        empty="No activity yet."
+      />
+      <h3 className="mt-4 text-[15px] font-semibold">Recent calls</h3>
+      <Table
+        columns={[
+          { header: 'Time', cell: (c) => fmtZone(c.at, zone) },
+          { header: 'Provider', cell: (c) => lead(c.lead) },
+          { header: 'Outcome', key: 'outcome' },
+          { header: 'Connected', cell: (c) => (c.connected ? 'Yes' : 'No') },
+          { header: 'Phone', key: 'phone' },
+        ]}
+        rows={p.recentCalls}
+        rowKey={(c) => c.id}
+        empty="No calls yet."
+      />
     </Modal>
   );
 }

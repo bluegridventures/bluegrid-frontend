@@ -69,7 +69,7 @@ export function useLeadModals() {
     else if (m.type === 'apiComplete') el = <ApiCompleteModal id={m.id} name={m.extra?.name} {...p} />;
     else if (m.type === 'apiMeeting') el = <ApiMeetingModal id={m.id} {...p} onBack={m.extra?.leadId ? () => open('lead', m.extra.leadId) : undefined} />; // id = meeting id
     else if (m.type === 'apiReject') el = <ApiRejectTransferModal id={m.id} name={m.extra?.name} {...p} />; // id = transfer id
-    else if (m.type === 'metric') el = <MetricModal metric={m.id} period={m.extra.period} {...p} />;
+    else if (m.type === 'metric') el = <MetricModal metric={m.id} period={m.extra.period} title={m.extra.title} {...p} />;
     else if (m.type === 'lead') el = <LeadDetailModal id={m.id} {...p} />;
     else if (lead) {
       const forms = { call: DispositionModal, handoff: HandoffModal, contact: ContactModal, reject: RejectModal, reschedule: RescheduleModal, complete: CompleteModal, meeting: MeetingModal };
