@@ -6,10 +6,8 @@ import ApiReassignModal from './ReassignApiModal';
 import { ApiAdminCancelTransferModal } from '../../Leads/TransferModals';
 import { ReassignModal, AgentFormModal, AgentStatusModal, CancelTransferModal } from './TeamModals';
 import { RulesModal, PrepareBatchModal, BatchPreviewModal, ZipInspectModal } from './ImportModals';
-import {
-  NewMeetingModal, ManageMeetingModal, FinanceStepModal, CompanySettingsModal,
-  TenantModal, PlanModal, LedgerModal, PlatformSettingsModal,
-} from './WorkflowModals';
+import { NewMeetingModal, ManageMeetingModal, FinanceStepModal, CompanySettingsModal } from './WorkflowModals';
+import { ApiTenantModal, ApiPlanModal, ApiLedgerModal, ApiPlatformSettingsModal } from '../../Platform/PlatformModals';
 
 /**
  * One modal host for the whole admin console.
@@ -48,10 +46,10 @@ export function useAdminModals() {
       case 'meeting': el = <ManageMeetingModal id={m.id} {...p} />; break;
       case 'financial': el = <FinanceStepModal leadId={m.id} {...p} />; break;
       case 'settings': el = <CompanySettingsModal {...p} />; break;
-      case 'tenant': el = <TenantModal id={m.id} {...p} />; break;
-      case 'plan': el = <PlanModal index={m.id} {...p} />; break;
-      case 'ledger': el = <LedgerModal {...p} />; break;
-      case 'platformSettings': el = <PlatformSettingsModal {...p} />; break;
+      case 'tenant': el = <ApiTenantModal id={m.id} {...p} />; break;
+      case 'plan': el = <ApiPlanModal id={m.id} {...p} />; break;
+      case 'ledger': el = <ApiLedgerModal {...p} />; break;
+      case 'platformSettings': el = <ApiPlatformSettingsModal {...p} />; break;
       default: el = null;
     }
   }

@@ -1,15 +1,18 @@
-import { PageHeader, Panel, Button, KeyValueList } from '../../../components/shared';
+import { PageHeader, Panel, Button, KeyValueList, ErrorBanner } from '../../../components/shared';
 import { useAdminModals } from '../../../components/Admin/Modals';
-import { useAdminStore } from '../../../store/features/admin/useAdminStore';
+import { usePlatformSettingsStore } from '../../../store/features/platform/usePlatformStores';
+import usePlatformName from '../usePlatformName';
 
 export default function PlatformSettings() {
-  const platformName = useAdminStore((s) => s.platformName);
+  const name = usePlatformName();
+  const { data, error, load } = usePlatformSettingsStore();
   const { open, modals } = useAdminModals();
   return (
     <>
-      <PageHeader eyebrow={platformName} title="Platform settings" subtitle="Manage the platform display identity." />
-      <Panel title="Platform identity" actions={<Button onClick={() => open('platformSettings')}>Edit</Button>}>
-        <KeyValueList items={{ 'Display name': platformName, 'Billing currency': 'USD' }} />
+      <PageHeader eyebrow={name} title="Platform settings" subtitle="Manage the platform display identity." />
+      <ErrorBanner message={error} onRetry={load} />
+      <Panel title="Platform identity" actions={<Button disabled={!data} onClick={() => open('platformSettings')}>Edit</Button>}>
+        <KeyValueList items={{ 'Display name': data?.displayName || '—', 'Billing currency': data?.billingCurrency || '—' }} />
       </Panel>
       {modals}
     </>

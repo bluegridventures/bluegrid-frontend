@@ -1,29 +1,36 @@
-import { PageHeader, Panel, Table, Button } from '../../../components/shared';
+import { useEffect } from 'react';
+import { PageHeader, Panel, Table, Button, ErrorBanner } from '../../../components/shared';
 import { useAdminModals } from '../../../components/Admin/Modals';
-import { useAdminStore } from '../../../store/features/admin/useAdminStore';
+import { usePlansStore } from '../../../store/features/platform/usePlatformStores';
 import { money } from '../../../utils/utils';
+import usePlatformName from '../usePlatformName';
 
 export default function Plans() {
-  const { platformName, plans } = useAdminStore();
+  const name = usePlatformName();
+  const { data, isLoading, error, load } = usePlansStore();
   const { open, modals } = useAdminModals();
+  useEffect(() => { load(); }, [load]);
   return (
     <>
       <PageHeader
-        eyebrow={platformName}
+        eyebrow={name}
         title="Plans"
         subtitle="Configure one-time setup and monthly subscription fees."
         actions={<Button variant="primary" onClick={() => open('plan', '')}>Add plan</Button>}
       />
       <Panel title="Subscription plans">
+        <ErrorBanner message={error} onRetry={load} />
         <Table
+          loading={isLoading && !data}
           columns={[
             { header: 'Plan', key: 'name' },
-            { header: 'Setup fee', cell: (p) => money(p.setup) },
-            { header: 'Monthly fee', cell: (p) => money(p.monthly) },
-            { header: 'Action', cell: (p) => <Button onClick={() => open('plan', plans.indexOf(p))}>Edit</Button> },
+            { header: 'Setup fee', cell: (p) => money(p.setupFee) },
+            { header: 'Monthly fee', cell: (p) => money(p.monthlyFee) },
+            { header: 'Companies', key: 'tenantCount' },
+            { header: 'Action', cell: (p) => <Button onClick={() => open('plan', p.id)}>Edit</Button> },
           ]}
-          rows={plans}
-          rowKey={(p) => p.name}
+          rows={data || []}
+          rowKey={(p) => p.id}
         />
       </Panel>
       {modals}
